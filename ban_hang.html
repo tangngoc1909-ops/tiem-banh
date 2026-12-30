@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tiệm bánh vui vẻ</title>
+<meta name="claude:search" content="A small shop selling game in Vietnamese. Customers order pastries and the player picks the right items and serves them before time runs out to earn money. Warm yellow and green design with emoji food.">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{margin:0;background:#fff6dc;color:#17352a;font-family:system-ui,sans-serif;text-align:center}
+main{max-width:26rem;margin:auto;padding:1rem}
+.box{background:#fff;border-radius:14px;padding:1rem;margin:.8rem 0}
+.big{font-size:3rem}
+progress{width:100%;accent-color:#1f5c45}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem}
+.grid button{font-size:.85rem;padding:.6rem .3rem}
+#top{position:sticky;top:env(safe-area-inset-top,0px);z-index:1;box-shadow:0 4px 10px #0002}
+button{font:700 1rem system-ui,sans-serif;border:0;border-radius:10px;padding:.8rem;background:#ffd766;color:#17352a;cursor:pointer}
+button span{display:block;font-size:2rem}
+.go{background:#1f5c45;color:#fff}
+.row{display:flex;gap:.6rem;justify-content:center;margin-top:.8rem}
+body{min-height:100vh;transition:background .4s}
+body.noel{background:#e3f1ea}body.tet{background:#ffe3d6}
+body.noel .go{background:#b3202e}body.tet .go{background:#c4161c}
+body.noel #top{border:4px solid #1f7a4d}body.tet #top{border:4px solid #e8a317}
+#deco{font-size:1.6rem;letter-spacing:.3rem}
+#themes{display:flex;gap:.4rem;justify-content:center;margin:.5rem 0}
+#themes button{padding:.4rem .7rem;font-size:.85rem}
+#themes button[aria-pressed=true]{outline:3px solid #17352a}
+#face svg{width:6rem;height:6rem;animation:hi .5s ease-out}
+@keyframes hi{from{transform:translateX(50px);opacity:0}}
+.fall{position:fixed;top:-2rem;pointer-events:none;z-index:2;animation:fall linear infinite}
+@keyframes fall{to{transform:translate(30px,110vh) rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.fall{display:none}#face svg{animation:none}}
+</style>
+</head>
+<body>
+<main>
+<div id="deco" aria-hidden="true"></div>
+<h1>Tiệm bánh vui vẻ</h1>
+<div id="themes"><button data-t="thuong">Ngày thường</button><button data-t="noel">Giáng Sinh</button><button data-t="tet">Tết</button></div>
+<div id="stats"></div>
+<div class="box" id="top">
+<div class="big" id="face"></div>
+<div id="order" aria-live="polite">Bấm “Mở cửa” để bắt đầu.</div>
+<progress id="bar" max="100" value="100"></progress>
+<div id="tray">Khay: trống</div>
+<div class="row"><button id="clear">Bỏ khay</button><button class="go" id="serve">Giao món</button><button class="go" id="start">Mở cửa</button></div>
+</div>
+<div class="grid" id="menu"></div>
+</main>
+<script>
+const items=[['🥐','Sừng bò',20],['🍞','Bánh mì',15],['🧁','Bánh kem nhỏ',25],['☕','Cà phê',18],
+['🍵','Matcha',30],['🍫','Cacao',28],['🧋','Trà sữa trân châu',35],['🧋','Trà sữa cacao',38],['🧋','Trà sữa matcha',38],['🍹','Trà ổi hồng',32],
+['🎂','Bánh kem chocolate',45],['🎂','Bánh kem vani',40],['🍰','Bánh kem dâu',45],['🍰','Bánh kem tiramisu',50],
+['🟢','Su kem matcha',22],['🟤','Su kem socola',22],['⚪','Su kem tươi',20],['🍮','Bánh tiramisu',40]];
+const vnd=n=>(n*1000).toLocaleString('vi-VN')+'đ';
+const level=()=>1+Math.floor(money/500);
+let shown=1,theme='thuong',look;
+const unlock=[1,1,1,1,2,1,3,4,5,4,3,2,4,5,3,2,1,5];
+const open=()=>items.map((_,i)=>i).filter(i=>unlock[i]<=level());
+const $=id=>document.getElementById(id);
+let want=[],tray=[],money=0,served=0,miss=0,time=100,playing=false,clock;
+const count=(a,i)=>a.filter(v=>v===i).length;
+function show(){
+[...$('menu').children].forEach((b,i)=>b.hidden=unlock[i]>level());
+$('stats').textContent=`Cấp ${level()} | Tiền: ${vnd(money)} | Đã phục vụ: ${served} | Bỏ về: ${miss}/3`;
+$('tray').textContent='Khay: '+(list(tray)||'trống')}
+function list(a){return items.map((it,i)=>count(a,i)?`${count(a,i)} ${it[1]} ${it[0]}`:'').filter(Boolean).join(', ')}
+function next(){
+tray=[];time=100;
+want=Array.from({length:1+Math.floor(Math.random()*Math.min(5,level()+1))},()=>{const a=open();return a[Math.floor(Math.random()*a.length)]});
+look=newLook();drawFace();
+$('order').textContent=(level()>shown?`⭐ Lên cấp ${level()}! ${items.filter((_,i)=>unlock[i]>shown&&unlock[i]<=level()).map(it=>'Món mới: '+it[1]).join(', ')}. `:'')+'Cho tôi: '+list(want);
+shown=level();$('bar').value=100;
+show()}
+function lose(){
+miss++;
+if(miss<3){next();return}
+playing=false;clearInterval(clock);show();
+$('face').textContent='🏁';
+$('order').textContent=`Đóng cửa! Bạn đạt cấp ${level()}, doanh thu: ${vnd(money)}`;
+$('start').hidden=false}
+items.forEach((it,i)=>{
+const b=document.createElement('button');
+b.innerHTML=`<span>${it[0]}</span>${it[1]}<br>${vnd(it[2])}`;
+b.onclick=()=>{if(playing&&tray.length<8){tray.push(i);show()}};
+$('menu').append(b)});
+$('clear').onclick=()=>{tray=[];show()};
+$('serve').onclick=()=>{
+if(!playing)return;
+if([...tray].sort().join()===[...want].sort().join()){
+money+=want.reduce((s,i)=>s+items[i][2],0);served++;next()}
+else{tray=[];time-=10;show();drawFace(true)}};
+$('start').onclick=()=>{
+money=served=miss=0;shown=1;playing=true;$('start').hidden=true;next();
+clearInterval(clock);
+clock=setInterval(()=>{time-=15/Math.max(35,60-(level()-1)*5);$('bar').value=time;if(time<=0)lose()},150)};
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+function newLook(){return{skin:pick(['#ffdcb8','#f3c291','#d99a6c']),hair:pick(['#2b1b12','#6b3f22','#b5651d','#999']),shirt:pick(['#4a7fd0','#e0679a','#3a9d6e','#8a63c7']),long:Math.random()<.5}}
+function drawFace(angry){
+if(!look)return;
+const l=look;
+const hat=theme==='noel'?'<path d="M24 34Q50-8 82 22L74 36Z" fill="#c4161c"/><rect x="22" y="29" width="56" height="9" rx="4" fill="#fff"/><circle cx="82" cy="23" r="6" fill="#fff"/>':theme==='tet'?'<path d="M24 33Q50 2 76 33" fill="none" stroke="#c4161c" stroke-width="11"/><circle cx="72" cy="24" r="6" fill="#ffd23f"/>':'';
+$('face').innerHTML=`<svg viewBox="0 0 100 100" role="img" aria-label="${angry?'Khách đang giận':'Khách đang vui'}">${l.long?`<rect x="20" y="30" width="60" height="55" rx="25" fill="${l.hair}"/>`:''}<path d="M15 100q5-28 35-28t35 28z" fill="${theme==='tet'?'#c4161c':l.shirt}"/><circle cx="50" cy="47" r="28" fill="${l.skin}"/><path d="M22 46Q22 17 50 18t28 28Q62 42 55 29Q45 43 22 46Z" fill="${l.hair}"/><circle cx="40" cy="51" r="3.5"/><circle cx="60" cy="51" r="3.5"/><circle cx="33" cy="59" r="5" fill="#ff8a8a" opacity=".6"/><circle cx="67" cy="59" r="5" fill="#ff8a8a" opacity=".6"/><path d="${angry?'M41 66q9-7 18 0M33 43l12 4M67 43l-12 4':'M40 62q10 10 20 0'}" fill="none" stroke="#4a2a18" stroke-width="3" stroke-linecap="round"/>${hat}</svg>`}
+function setTheme(t){
+theme=t;document.body.className=t;
+$('deco').textContent={thuong:'🌼🧁🍰🧁🌼',noel:'🎄🎅🔔🎁🎄',tet:'🏮🌸🧧🌼🏮'}[t];
+document.querySelectorAll('#themes button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t));
+document.querySelectorAll('.fall').forEach(e=>e.remove());
+if(t!=='thuong')for(let i=0;i<12;i++){const s=document.createElement('span');s.className='fall';s.setAttribute('aria-hidden','true');s.textContent=t==='noel'?'❄️':'🌸';s.style.cssText=`left:${i*8+Math.random()*5}%;animation-duration:${6+Math.random()*6}s;animation-delay:-${Math.random()*10}s`;document.body.append(s)}
+drawFace()}
+document.querySelectorAll('#themes button').forEach(b=>b.onclick=()=>setTheme(b.dataset.t));
+const m=new Date().getMonth();
+look=newLook();
+setTheme(m===11?'noel':m<2?'tet':'thuong');
+show();
+</script>
+</body>
+</html>
